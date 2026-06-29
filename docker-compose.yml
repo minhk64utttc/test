@@ -1,0 +1,87 @@
+version: "3.9"
+
+# Khai báo proxy ở đây để truyền vào build args
+x-proxy: &proxy
+  HTTP_PROXY: ${HTTP_PROXY:-}
+  HTTPS_PROXY: ${HTTPS_PROXY:-}
+  NO_PROXY: ${NO_PROXY:-localhost,127.0.0.1,redis,rabbitmq}
+
+services:
+  redis:
+    image: dockerhub-proxy.aws.platform.vpbank.dev/redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  rabbitmq:
+    image: dockerhub-proxy.aws.platform.vpbank.dev/rabbitmq:3.12-management-alpine
+    ports:
+      - "5672:5672"
+      - "15672:15672"    # Management UI: http://localhost:15672
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api_gateway:
+    build:
+      context: .
+      dockerfile: api_gateway/Dockerfile
+      args:
+        <<: *proxy
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      REDIS_HOST: redis
+      RABBITMQ_HOST: rabbitmq
+    depends_on:
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  agent_worker:
+    build:
+      context: .
+      dockerfile: agent_worker/Dockerfile
+      args:
+        <<: *proxy
+    env_file:
+      - .env
+    environment:
+      REDIS_HOST: redis
+      RABBITMQ_HOST: rabbitmq
+    depends_on:
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    # Scale worker dễ dàng:
+    # docker-compose up --scale agent_worker=3
+
+  frontend:
+    image: dockerhub-proxy.aws.platform.vpbank.dev/nginx:alpine
+    ports:
+      - "3000:80"
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+    depends_on:
+      - api_gateway
+
+volumes:
+  redis_data:
+  rabbitmq_data:

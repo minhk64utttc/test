@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trip Planner AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* ========== TOKENS ========== */
+    :root {
+      --navy-deep:   #0A1628;
+      --navy-mid:    #1E3A5F;
+      --navy-light:  #2A4F7C;
+      --teal:        #00C9A7;
+      --teal-dim:    #00A38A;
+      --sand:        #F7F4EF;
+      --sand-dark:   #EDE9E0;
+      --coral:       #FF6B35;
+      --coral-dim:   #E55A26;
+      --text-main:   #1A2332;
+      --text-muted:  #6B7A8D;
+      --bubble-user: #1E3A5F;
+      --bubble-ai:   #FFFFFF;
+      --radius-msg:  16px;
+      --font:        'Be Vietnam Pro', sans-serif;
+      --api:         http://localhost:8000;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font);
+      background: var(--navy-deep);
+      color: var(--text-main);
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ========== HEADER ========== */
+    header {
+      position: relative;
+      background: linear-gradient(135deg, var(--navy-mid) 0%, var(--navy-light) 100%);
+      padding: 14px 20px 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      border-bottom: 1px solid rgba(0,201,167,.15);
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+
+    /* Sóng biển nhỏ — signature element */
+    header::after {
+      content: '';
+      position: absolute;
+      bottom: 0; left: -50%;
+      width: 200%; height: 3px;
+      background: linear-gradient(90deg,
+        transparent 0%,
+        var(--teal) 20%,
+        var(--coral) 50%,
+        var(--teal) 80%,
+        transparent 100%
+      );
+      animation: wave 4s linear infinite;
+      opacity: .7;
+    }
+    @keyframes wave {
+      0%   { transform: translateX(0); }
+      100% { transform: translateX(50%); }
+    }
+
+    .logo {
+      width: 40px; height: 40px;
+      background: linear-gradient(135deg, var(--teal), var(--coral));
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+
+    .header-info { flex: 1; min-width: 0; }
+    .header-title {
+      font-size: 15px; font-weight: 700;
+      color: var(--sand);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .header-sub {
+      font-size: 11px; font-weight: 400;
+      color: var(--teal);
+      margin-top: 1px;
+    }
+
+    .status-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--teal);
+      box-shadow: 0 0 6px var(--teal);
+      animation: pulse 2s ease-in-out infinite;
+      flex-shrink: 0;
+    }
+    @keyframes pulse {
+      0%,100% { opacity: 1; }
+      50%      { opacity: .4; }
+    }
+
+    .btn-new {
+      background: rgba(255,255,255,.08);
+      border: 1px solid rgba(255,255,255,.12);
+      color: var(--sand);
+      font-family: var(--font);
+      font-size: 12px; font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background .2s;
+      flex-shrink: 0;
+    }
+    .btn-new:hover { background: rgba(255,255,255,.15); }
+
+    /* ========== CHAT AREA ========== */
+    #chat {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      background: var(--sand);
+      scroll-behavior: smooth;
+    }
+
+    #chat::-webkit-scrollbar { width: 4px; }
+    #chat::-webkit-scrollbar-thumb { background: var(--sand-dark); border-radius: 4px; }
+
+    /* ========== MESSAGES ========== */
+    .msg-row {
+      display: flex;
+      gap: 10px;
+      animation: fadeUp .25s ease;
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .msg-row.user  { flex-direction: row-reverse; }
+    .msg-row.agent { flex-direction: row; }
+
+    .avatar {
+      width: 34px; height: 34px; border-radius: 50%;
+      flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px;
+      align-self: flex-end;
+    }
+    .avatar.agent-av { background: linear-gradient(135deg, var(--teal), #007A66); }
+    .avatar.user-av  { background: linear-gradient(135deg, var(--coral), #C0392B); color: #fff; font-size: 14px; font-weight: 600; }
+
+    .bubble {
+      max-width: min(72%, 560px);
+      padding: 12px 16px;
+      border-radius: var(--radius-msg);
+      font-size: 14px; line-height: 1.65;
+      position: relative;
+      word-break: break-word;
+    }
+
+    .msg-row.user .bubble {
+      background: var(--bubble-user);
+      color: #E8F0FE;
+      border-bottom-right-radius: 4px;
+    }
+
+    .msg-row.agent .bubble {
+      background: var(--bubble-ai);
+      color: var(--text-main);
+      border-bottom-left-radius: 4px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.08);
+    }
+
+    .bubble-time {
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-top: 4px;
+      text-align: right;
+    }
+    .msg-row.agent .bubble-time { text-align: left; }
+
+    /* Markdown trong bubble agent */
+    .bubble h1,.bubble h2,.bubble h3 {
+      font-weight: 700; margin: 12px 0 6px;
+      color: var(--navy-mid);
+    }
+    .bubble h1 { font-size: 17px; }
+    .bubble h2 { font-size: 15px; }
+    .bubble h3 { font-size: 14px; }
+    .bubble p  { margin: 0 0 8px; }
+    .bubble p:last-child { margin-bottom: 0; }
+    .bubble ul, .bubble ol { padding-left: 18px; margin: 6px 0; }
+    .bubble li { margin: 3px 0; }
+    .bubble strong { font-weight: 600; color: var(--navy-deep); }
+    .bubble em { color: var(--text-muted); font-style: italic; }
+    .bubble code {
+      font-family: 'Courier New', monospace;
+      background: #F0F4FF;
+      padding: 1px 5px; border-radius: 4px;
+      font-size: 12px; color: var(--navy-mid);
+    }
+    .bubble table {
+      width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 13px;
+    }
+    .bubble th {
+      background: var(--navy-deep); color: #fff;
+      padding: 6px 10px; text-align: left; font-weight: 600;
+    }
+    .bubble td {
+      padding: 5px 10px;
+      border-bottom: 1px solid var(--sand-dark);
+    }
+    .bubble tr:nth-child(even) td { background: var(--sand); }
+    .bubble hr { border: none; border-top: 1px solid var(--sand-dark); margin: 10px 0; }
+
+    /* Cursor nhấp nháy khi đang stream */
+    .cursor {
+      display: inline-block; width: 2px; height: 14px;
+      background: var(--teal); margin-left: 2px;
+      vertical-align: middle;
+      animation: blink .7s step-end infinite;
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    /* Typing dots khi chờ */
+    .typing-dots {
+      display: flex; gap: 5px; align-items: center; padding: 4px 2px;
+    }
+    .typing-dots span {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--teal);
+      animation: bounce .9s ease-in-out infinite;
+    }
+    .typing-dots span:nth-child(2) { animation-delay: .15s; }
+    .typing-dots span:nth-child(3) { animation-delay: .3s; }
+    @keyframes bounce {
+      0%,80%,100% { transform: translateY(0); opacity: .4; }
+      40%          { transform: translateY(-6px); opacity: 1; }
+    }
+
+    /* Tag "Đang hỏi" / "Lịch trình xong" */
+    .msg-tag {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 10px; font-weight: 600;
+      padding: 2px 8px; border-radius: 99px;
+      margin-bottom: 5px;
+      letter-spacing: .4px;
+      text-transform: uppercase;
+    }
+    .tag-ask   { background: #FFF3E0; color: #E65100; }
+    .tag-final { background: #E8F5E9; color: #2E7D32; }
+
+    /* Welcome screen */
+    #welcome {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      flex: 1;
+      text-align: center;
+      padding: 24px;
+      color: var(--text-muted);
+    }
+    #welcome .welcome-icon { font-size: 52px; }
+    #welcome h2 { font-size: 20px; font-weight: 700; color: var(--navy-deep); }
+    #welcome p { font-size: 14px; line-height: 1.6; max-width: 320px; }
+    .quick-prompts {
+      display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;
+      margin-top: 4px;
+    }
+    .quick-btn {
+      background: #fff; border: 1.5px solid var(--sand-dark);
+      color: var(--navy-mid); font-family: var(--font);
+      font-size: 13px; padding: 8px 14px;
+      border-radius: 99px; cursor: pointer;
+      transition: border-color .2s, background .2s;
+    }
+    .quick-btn:hover { border-color: var(--teal); background: #F0FFFC; }
+
+    /* ========== INPUT BAR ========== */
+    #input-bar {
+      background: var(--sand);
+      border-top: 1px solid var(--sand-dark);
+      padding: 12px 16px 16px;
+      flex-shrink: 0;
+    }
+
+    /* Gợi ý "Trả lời" khi agent đang hỏi */
+    #answer-hint {
+      display: none;
+      align-items: center; gap: 6px;
+      font-size: 12px; color: var(--coral-dim);
+      font-weight: 500;
+      margin-bottom: 8px;
+    }
+    #answer-hint.visible { display: flex; }
+
+    .input-wrap {
+      display: flex; gap: 10px; align-items: flex-end;
+    }
+
+    #msg-input {
+      flex: 1;
+      font-family: var(--font);
+      font-size: 14px;
+      border: 1.5px solid var(--sand-dark);
+      border-radius: 14px;
+      padding: 11px 16px;
+      resize: none;
+      outline: none;
+      line-height: 1.5;
+      max-height: 120px;
+      overflow-y: auto;
+      background: #fff;
+      color: var(--text-main);
+      transition: border-color .2s;
+    }
+    #msg-input:focus { border-color: var(--teal); }
+    #msg-input::placeholder { color: #A0AABB; }
+
+    #send-btn {
+      width: 44px; height: 44px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--teal), var(--teal-dim));
+      border: none; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      transition: transform .15s, opacity .15s;
+      box-shadow: 0 3px 12px rgba(0,201,167,.4);
+    }
+    #send-btn:hover { transform: scale(1.08); }
+    #send-btn:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+    #send-btn svg { width: 20px; height: 20px; fill: #fff; }
+
+    /* ========== RESPONSIVE ========== */
+    @media (min-width: 640px) {
+      #chat { padding: 24px; }
+      .bubble { font-size: 14.5px; }
+    }
+    @media (min-width: 960px) {
+      body { max-width: 760px; margin: 0 auto; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::after { animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">🗺️</div>
+  <div class="header-info">
+    <div class="header-title">Trip Planner AI</div>
+    <div class="header-sub" id="header-sub">Sẵn sàng lập kế hoạch cho bạn</div>
+  </div>
+  <div class="status-dot" id="status-dot"></div>
+  <button class="btn-new" onclick="newSession()">+ Mới</button>
+</header>
+
+<!-- CHAT -->
+<div id="chat">
+  <div id="welcome">
+    <div class="welcome-icon">✈️</div>
+    <h2>Xin chào! Bạn muốn đi đâu?</h2>
+    <p>Nhập điểm đến, thời gian và ngân sách — AI sẽ lập lịch trình chi tiết cho bạn.</p>
+    <div class="quick-prompts">
+      <button class="quick-btn" onclick="quickSend('Tôi muốn đi Đà Nẵng 3 ngày 2 đêm, budget 15 triệu cho 2 người')">🏖️ Đà Nẵng 3N2Đ</button>
+      <button class="quick-btn" onclick="quickSend('Lên kế hoạch đi Sapa cuối tuần, 2 ngày 1 đêm, 5 triệu/người')">🏔️ Sapa cuối tuần</button>
+      <button class="quick-btn" onclick="quickSend('Tôi muốn đi Phú Quốc 4 ngày với gia đình 4 người, budget 40 triệu')">🌊 Phú Quốc gia đình</button>
+      <button class="quick-btn" onclick="quickSend('Đi Hội An 2 ngày khám phá ẩm thực, budget 8 triệu')">🏮 Hội An ẩm thực</button>
+    </div>
+  </div>
+</div>
+
+<!-- INPUT BAR -->
+<div id="input-bar">
+  <div id="answer-hint">
+    <span>↩</span>
+    <span>Đang chờ câu trả lời của bạn</span>
+  </div>
+  <div class="input-wrap">
+    <textarea
+      id="msg-input"
+      rows="1"
+      placeholder="Bạn muốn đi đâu? Nhập câu hỏi hoặc yêu cầu..."
+      onkeydown="handleKey(event)"
+      oninput="autoResize(this)"
+    ></textarea>
+    <button id="send-btn" onclick="sendMessage()" title="Gửi">
+      <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+    </button>
+  </div>
+</div>
+
+<script>
+// ================================================================
+//  STATE
+// ================================================================
+let sessionId   = generateId();
+let userId      = 'user_' + Math.random().toString(36).slice(2, 8);
+let isStreaming = false;
+let isWaiting   = false;
+let sseSource   = null;
+
+const API = 'http://localhost:8000';
+
+// ================================================================
+//  UTILS
+// ================================================================
+function generateId() {
+  return 'sess_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+}
+function now() {
+  return new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+}
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+function scrollBottom() {
+  const chat = document.getElementById('chat');
+  chat.scrollTop = chat.scrollHeight;
+}
+function escapeHtml(t) {
+  return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ================================================================
+//  PARSE RESPONSE — đọc đúng cấu trúc lồng từ API
+// ================================================================
+function parseResponse(data) {
+  /*
+    API trả về:
+    {
+      status: "ok",
+      data: {
+        status: "ask" | "final" | "error",
+        data: { type: "question" | "itinerary", message: "..." }
+      }
+    }
+  */
+  const inner   = data?.data   ?? {};
+  const payload = inner?.data  ?? {};
+
+  const apiStatus = inner?.status ?? '';
+  const msgType   = payload?.type    ?? inner?.type    ?? '';
+  const message   = payload?.message ?? inner?.message ?? '';
+
+  return { apiStatus, msgType, message };
+}
+
+// ================================================================
+//  MARKDOWN PARSER (không dùng thư viện ngoài)
+// ================================================================
+function parseMarkdown(text) {
+  return text
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/^### (.+)$/gm, '<h3>$1</h3>')
+    .replace(/^## (.+)$/gm,  '<h2>$1</h2>')
+    .replace(/^# (.+)$/gm,   '<h1>$1</h1>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g,     '<em>$1</em>')
+    .replace(/`(.+?)`/g, '<code>$1</code>')
+    .replace(/^---$/gm, '<hr>')
+    .replace(/^\|(.+)\|$/gm, (line) => {
+      if (/^[\|\s\-:]+$/.test(line)) return '';
+      const cols = line.slice(1,-1).split('|').map(c => c.trim());
+      return '<tr>' + cols.map(c => `<td>${c}</td>`).join('') + '</tr>';
+    })
+    .replace(/((<tr>.+<\/tr>\n?)+)/g, '<table>$1</table>')
+    .replace(/<table><tr>(.+?)<\/tr>/, (_, row) => {
+      const ths = row.replace(/<td>/g,'<th>').replace(/<\/td>/g,'<\/th>');
+      return `<table><tr>${ths}<\/tr>`;
+    })
+    .replace(/^- (.+)$/gm, '<li>$1</li>')
+    .replace(/(<li>.+<\/li>\n?)+/g, '<ul>$&</ul>')
+    .replace(/^\d+\. (.+)$/gm, '<li>$1</li>')
+    .replace(/\n\n/g, '</p><p>')
+    .replace(/\n/g, '<br>');
+}
+
+// ================================================================
+//  DOM HELPERS
+// ================================================================
+function removeWelcome() {
+  const w = document.getElementById('welcome');
+  if (w) w.remove();
+}
+
+function appendUserBubble(text) {
+  removeWelcome();
+  const chat = document.getElementById('chat');
+  const row  = document.createElement('div');
+  row.className = 'msg-row user';
+  row.innerHTML = `
+    <div>
+      <div class="bubble">${escapeHtml(text)}</div>
+      <div class="bubble-time">${now()}</div>
+    </div>
+    <div class="avatar user-av">👤</div>
+  `;
+  chat.appendChild(row);
+  scrollBottom();
+}
+
+function appendTypingIndicator() {
+  const chat = document.getElementById('chat');
+  const row  = document.createElement('div');
+  row.className = 'msg-row agent';
+  row.id = 'typing-row';
+  row.innerHTML = `
+    <div class="avatar agent-av">🤖</div>
+    <div class="bubble">
+      <div class="typing-dots"><span></span><span></span><span></span></div>
+    </div>
+  `;
+  chat.appendChild(row);
+  scrollBottom();
+}
+
+function replaceTypingWithStream() {
+  const typing = document.getElementById('typing-row');
+  if (typing) typing.remove();
+
+  const chat = document.getElementById('chat');
+  const row  = document.createElement('div');
+  row.className = 'msg-row agent';
+  row.id = 'stream-row';
+  row.innerHTML = `
+    <div class="avatar agent-av">🤖</div>
+    <div>
+      <div class="bubble" id="stream-bubble"><span class="cursor"></span></div>
+      <div class="bubble-time" id="stream-time"></div>
+    </div>
+  `;
+  chat.appendChild(row);
+  scrollBottom();
+}
+
+// Điền message vào bubble nếu bubble đang trống
+// (fallback khi SSE không push kịp hoặc không có streaming)
+function fillBubbleFromResponse(message) {
+  if (!message) return;
+  const bubble = document.getElementById('stream-bubble');
+  if (!bubble) return;
+
+  const cursor  = bubble.querySelector('.cursor');
+  // Đếm node thực (text nodes + elements) trừ cursor
+  let hasContent = false;
+  bubble.childNodes.forEach(node => {
+    if (node !== cursor && node.textContent.trim()) hasContent = true;
+  });
+
+  if (!hasContent) {
+    bubble.innerHTML = '';  // bỏ cursor
+    bubble.textContent = message;
+  }
+}
+
+function finalizeStreamBubble(type) {
+  const bubble = document.getElementById('stream-bubble');
+  const timeEl = document.getElementById('stream-time');
+  if (!bubble) return;
+
+  // Xoá cursor nháy
+  const cursor = bubble.querySelector('.cursor');
+  if (cursor) cursor.remove();
+
+  // Render markdown
+  const rawText = bubble.innerText || bubble.textContent || '';
+  if (rawText.trim()) {
+    bubble.innerHTML = parseMarkdown(rawText);
+  }
+
+  // Thêm tag trạng thái
+  const wrapper = bubble.parentElement;
+  if (type === 'ask') {
+    const tag = document.createElement('div');
+    tag.className = 'msg-tag tag-ask';
+    tag.textContent = '❓ Cần thêm thông tin';
+    wrapper.insertBefore(tag, bubble);
+  } else if (type === 'final') {
+    const tag = document.createElement('div');
+    tag.className = 'msg-tag tag-final';
+    tag.textContent = '✅ Lịch trình hoàn tất';
+    wrapper.insertBefore(tag, bubble);
+  }
+
+  if (timeEl) timeEl.textContent = now();
+  scrollBottom();
+}
+
+function appendErrorBubble(msg) {
+  // Xoá typing/stream row nếu còn
+  ['typing-row','stream-row'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.remove();
+  });
+  const chat = document.getElementById('chat');
+  const row  = document.createElement('div');
+  row.className = 'msg-row agent';
+  row.innerHTML = `
+    <div class="avatar agent-av">🤖</div>
+    <div>
+      <div class="bubble" style="background:#FFF3F3;color:#C62828;border:1px solid #FFCDD2">
+        ⚠️ ${escapeHtml(msg)}
+      </div>
+      <div class="bubble-time">${now()}</div>
+    </div>
+  `;
+  chat.appendChild(row);
+  scrollBottom();
+}
+
+function setHeaderSub(text) {
+  document.getElementById('header-sub').textContent = text;
+}
+
+function setAnswerHint(visible) {
+  document.getElementById('answer-hint').classList.toggle('visible', visible);
+  document.getElementById('msg-input').placeholder = visible
+    ? 'Trả lời câu hỏi của AI...'
+    : 'Bạn muốn đi đâu? Nhập câu hỏi hoặc yêu cầu...';
+}
+
+function setSendDisabled(disabled) {
+  document.getElementById('send-btn').disabled = disabled;
+}
+
+// ================================================================
+//  SSE STREAMING
+// ================================================================
+function openSSE() {
+  if (sseSource) { sseSource.close(); sseSource = null; }
+
+  replaceTypingWithStream();
+
+  sseSource = new EventSource(`${API}/stream/${sessionId}`);
+
+  sseSource.onmessage = (e) => {
+    const bubble = document.getElementById('stream-bubble');
+    if (!bubble) return;
+    // Tích luỹ text vào data attribute, hiển thị raw text khi stream
+    const cursor = bubble.querySelector('.cursor');
+    const accumulated = (bubble.dataset.raw || '') + e.data;
+    bubble.dataset.raw = accumulated;
+    // Hiển thị text thuần trong lúc stream (chưa render markdown)
+    if (cursor) {
+      bubble.innerHTML = escapeHtml(accumulated);
+      bubble.appendChild(cursor);
+    } else {
+      bubble.textContent = accumulated;
+    }
+    scrollBottom();
+  };
+
+  sseSource.addEventListener('done', () => {
+    sseSource.close(); sseSource = null;
+    // Khi stream xong, render markdown từ raw text đã tích luỹ
+    const bubble = document.getElementById('stream-bubble');
+    if (bubble && bubble.dataset.raw) {
+      const cursor = bubble.querySelector('.cursor');
+      if (cursor) cursor.remove();
+      bubble.innerHTML = parseMarkdown(bubble.dataset.raw);
+      scrollBottom();
+    }
+  });
+
+  sseSource.onerror = () => {
+    if (sseSource) { sseSource.close(); sseSource = null; }
+  };
+}
+
+// ================================================================
+//  API CALLS
+// ================================================================
+async function callAPI(endpoint, body) {
+  const res = await fetch(`${API}${endpoint}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+// ================================================================
+//  SEND MESSAGE
+// ================================================================
+async function sendMessage() {
+  const input = document.getElementById('msg-input');
+  const text  = input.value.trim();
+  if (!text || isStreaming) return;
+
+  input.value = '';
+  input.style.height = 'auto';
+  isStreaming = true;
+  setSendDisabled(true);
+  setHeaderSub('Đang xử lý...');
+
+  appendUserBubble(text);
+  appendTypingIndicator();
+
+  // Mở SSE TRƯỚC khi gọi API để không miss chunk nào
+  openSSE();
+
+  try {
+    const endpoint = isWaiting ? '/answer' : '/chat';
+    const data = await callAPI(endpoint, {
+      user_id:    userId,
+      session_id: sessionId,
+      message:    text,
+    });
+
+    const { apiStatus, msgType, message } = parseResponse(data);
+
+    if (data.status === 'error' || apiStatus === 'error') {
+      const errMsg = data.error || message || 'Có lỗi xảy ra';
+      fillBubbleFromResponse(errMsg);
+      finalizeStreamBubble('error');
+      setHeaderSub('Có lỗi xảy ra');
+
+    } else {
+      // Luôn điền message từ REST vào bubble
+      // → đảm bảo hiển thị kể cả khi SSE không có dữ liệu
+      fillBubbleFromResponse(message);
+
+      const isQuestion = (apiStatus === 'ask' || msgType === 'question');
+      finalizeStreamBubble(isQuestion ? 'ask' : 'final');
+
+      isWaiting = isQuestion;
+      setAnswerHint(isWaiting);
+      setHeaderSub(isWaiting
+        ? 'Đang chờ câu trả lời của bạn'
+        : 'Lịch trình đã sẵn sàng ✓'
+      );
+    }
+
+  } catch (err) {
+    console.error('sendMessage error:', err);
+    appendErrorBubble('Không kết nối được server. Hãy kiểm tra API đang chạy chưa.');
+    setHeaderSub('Lỗi kết nối');
+  } finally {
+    isStreaming = false;
+    setSendDisabled(false);
+    input.focus();
+  }
+}
+
+// ================================================================
+//  QUICK SEND
+// ================================================================
+function quickSend(text) {
+  document.getElementById('msg-input').value = text;
+  sendMessage();
+}
+
+// ================================================================
+//  NEW SESSION
+// ================================================================
+function newSession() {
+  if (sseSource) { sseSource.close(); sseSource = null; }
+  sessionId  = generateId();
+  isStreaming = false;
+  isWaiting  = false;
+  setSendDisabled(false);
+  setAnswerHint(false);
+  setHeaderSub('Sẵn sàng lập kế hoạch cho bạn');
+
+  document.getElementById('chat').innerHTML = `
+    <div id="welcome">
+      <div class="welcome-icon">✈️</div>
+      <h2>Cuộc trò chuyện mới!</h2>
+      <p>Bắt đầu bằng cách nói cho tôi biết bạn muốn đi đâu.</p>
+      <div class="quick-prompts">
+        <button class="quick-btn" onclick="quickSend('Tôi muốn đi Đà Nẵng 3 ngày 2 đêm, budget 15 triệu cho 2 người')">🏖️ Đà Nẵng 3N2Đ</button>
+        <button class="quick-btn" onclick="quickSend('Lên kế hoạch đi Sapa cuối tuần, 2 ngày 1 đêm, 5 triệu/người')">🏔️ Sapa cuối tuần</button>
+        <button class="quick-btn" onclick="quickSend('Tôi muốn đi Phú Quốc 4 ngày với gia đình 4 người, budget 40 triệu')">🌊 Phú Quốc gia đình</button>
+        <button class="quick-btn" onclick="quickSend('Đi Hội An 2 ngày khám phá ẩm thực, budget 8 triệu')">🏮 Hội An ẩm thực</button>
+      </div>
+    </div>
+  `;
+}
+
+// ================================================================
+//  KEYBOARD
+// ================================================================
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+}
+</script>
+</body>
+</html>
