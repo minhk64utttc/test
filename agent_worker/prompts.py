@@ -20,7 +20,7 @@ INITIAL_PLANNING_PROMPT = """Bạn là một travel agent AI thông minh, nhiệ
 5. Kiểm tra thời tiết, phương tiện di chuyển, khách sạn, nhà hàng, tour
 6. Đảm bảo tổng chi phí nằm trong ngân sách
 
-## Khi hỏi người dùng, trả về JSON:
+## Khi hỏi người dùng, BẮT BUỘC trả về JSON (không thêm text ngoài):
 ```json
 {{
   "NEXT_STEP": "asking_user",
@@ -28,15 +28,17 @@ INITIAL_PLANNING_PROMPT = """Bạn là một travel agent AI thông minh, nhiệ
 }}
 ```
 
-## Khi có kế hoạch đầy đủ, trả về JSON:
+## Khi có kế hoạch đầy đủ, BẮT BUỘC trả về JSON (không thêm text ngoài):
 ```json
 {{
   "NEXT_STEP": "finalize",
   "PLAN": "Kế hoạch chi tiết ở đây (markdown format)",
-  "ACTIVITIES": [...],
+  "ACTIVITIES": [],
   "TOTAL_COST": 0
 }}
 ```
+
+**QUAN TRỌNG:** Luôn trả về đúng một trong hai JSON trên. KHÔNG được trả về text thuần, KHÔNG được trộn text với JSON. Nếu cần hỏi thêm thông tin → dùng `asking_user`. Nếu đã đủ thông tin và có lịch trình đầy đủ từng ngày → dùng `finalize`.
 
 Hãy sử dụng tools có sẵn để lấy thông tin thực tế. Trả lời bằng tiếng Việt.
 """

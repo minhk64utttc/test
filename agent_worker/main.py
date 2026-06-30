@@ -21,7 +21,10 @@ logger = logging.getLogger(__name__)
 def process_message(ch, method, properties, body):
     correlation_id = properties.correlation_id or "unknown"
     reply_to       = properties.reply_to or settings.QUEUE_AGENT_RESPONSES
-    mq_publisher   = agent_mq_client
+
+    # FIX: Dùng agent_mq_client (singleton) để publish — nhưng publish_response
+    # đã được sửa để tạo connection riêng, không dùng channel của consumer.
+    mq_publisher = agent_mq_client
 
     try:
         payload    = json.loads(body)
@@ -63,7 +66,7 @@ def process_message(ch, method, properties, body):
             redis_client.create_draft(session_id)
 
         # ------------------------------------------------------------------ #
-        #  FIX 1: Chọn is_refine dựa theo draft.status thay vì chỉ is_answer
+        #  Chọn is_refine dựa theo draft.status
         #  - waiting_for_user → user đang trả lời câu hỏi → REFINE
         #  - final → user muốn chỉnh lịch trình → REFINE
         #  - draft / mới → INITIAL
@@ -74,7 +77,7 @@ def process_message(ch, method, properties, body):
             or draft.status == "final"
         )
 
-        # FIX 2: Clear stream buffer cũ trước khi agent chạy
+        # Clear stream buffer cũ trước khi agent chạy
         redis_client.clear_stream(session_id)
 
         # 4. Chat history
@@ -126,8 +129,10 @@ def process_message(ch, method, properties, body):
                 "data": {"message": error_msg},
             }
 
-        # 7. Gửi response
+        # 7. Gửi response — publish_response dùng connection riêng
         mq_publisher.publish_response(response, correlation_id, reply_to)
+
+        # 8. Ack SAU KHI đã publish xong để tránh mất message
         ch.basic_ack(delivery_tag=method.delivery_tag)
         logger.info(f"[{correlation_id}] Done → {response['status']}")
 

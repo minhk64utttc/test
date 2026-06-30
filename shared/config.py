@@ -5,8 +5,9 @@ load_dotenv()
 
 
 class Settings:
-    # Anthropic
+    # LLM APIs
     ANTHROPIC_API_KEY: str = os.getenv("ANTHROPIC_API_KEY", "")
+    GOOGLE_API_KEY: str = os.getenv("GOOGLE_API_KEY", "")  # <-- Đã bổ sung
 
     # Redis
     REDIS_HOST: str = os.getenv("REDIS_HOST", "localhost")
@@ -39,11 +40,12 @@ settings = Settings()
 
 
 def get_llm():
-    """Khởi tạo ChatAnthropic với streaming."""
-    from langchain_anthropic import ChatAnthropic
-    return ChatAnthropic(
-        model="claude-sonnet-4-6",
-        anthropic_api_key=settings.ANTHROPIC_API_KEY,
+    """Khởi tạo ChatGoogleGenerativeAI (Gemini) với streaming."""
+    # Hãy chắc chắn bạn đã cài đặt: pip install langchain-google-genai
+    from langchain_google_genai import ChatGoogleGenerativeAI
+    
+    return ChatGoogleGenerativeAI(
+        model="gemini-2.5-flash",
+        google_api_key=settings.GOOGLE_API_KEY,
         max_tokens=4096,
-        streaming=True,
     )

@@ -75,7 +75,7 @@ async def answer(req: AnswerRequest):
             raise HTTPException(status_code=404, detail="Session not found")
 
         draft = redis_client.get_draft(req.session_id)
-        if draft and draft.status != "waiting_for_user":
+        if not draft or draft.status != "waiting_for_user":
             raise HTTPException(status_code=400, detail="No pending question for this session")
 
         redis_client.append_chat_history(req.session_id, "user", req.message)

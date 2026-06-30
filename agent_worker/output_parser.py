@@ -35,7 +35,15 @@ class AgentOutputParser:
         if json_data:
             return self._parse_json(json_data, text)
 
-        # Không có JSON → coi là final plan text thuần
+        # Không có JSON → phân tích text thuần
+        # Nếu text kết thúc bằng câu hỏi → pending_question
+        if self._looks_like_question(text):
+            return {
+                "status": "pending_question",
+                "question": text.strip(),
+            }
+
+        # Còn lại → coi là final plan
         return {
             "status": "final_plan",
             "plan": text.strip(),
@@ -165,6 +173,26 @@ class AgentOutputParser:
     # ------------------------------------------------------------------ #
     #  HELPERS
     # ------------------------------------------------------------------ #
+    @staticmethod
+    def _looks_like_question(text: str) -> bool:
+        """
+        Kiểm tra xem text thuần có phải đang hỏi user không.
+        Điều kiện: câu cuối cùng (không rỗng) kết thúc bằng dấu ?
+        hoặc text chứa cụm từ hỏi phổ biến ở cuối.
+        """
+        sentences = [s.strip() for s in re.split(r'[\n.!]', text) if s.strip()]
+        if not sentences:
+            return False
+        last = sentences[-1]
+        if last.endswith('?'):
+            return True
+        question_endings = [
+            'không?', 'chưa?', 'nhé?', 'được không', 'có muốn',
+            'would you like', 'do you want', 'shall i',
+        ]
+        last_lower = last.lower()
+        return any(last_lower.endswith(q) or q in last_lower[-60:] for q in question_endings)
+
     @staticmethod
     def _to_str(val: Any) -> str:
         if isinstance(val, str):

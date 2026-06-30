@@ -551,24 +551,20 @@ function replaceTypingWithStream() {
   scrollBottom();
 }
 
-// Điền message vào bubble nếu bubble đang trống
-// (fallback khi SSE không push kịp hoặc không có streaming)
+// Điền message vào bubble từ REST response (fallback khi SSE không có data)
 function fillBubbleFromResponse(message) {
   if (!message) return;
   const bubble = document.getElementById('stream-bubble');
   if (!bubble) return;
 
-  const cursor  = bubble.querySelector('.cursor');
-  // Đếm node thực (text nodes + elements) trừ cursor
-  let hasContent = false;
-  bubble.childNodes.forEach(node => {
-    if (node !== cursor && node.textContent.trim()) hasContent = true;
-  });
+  // Nếu SSE đã tích luỹ text → không ghi đè
+  if (bubble.dataset.raw && bubble.dataset.raw.trim()) return;
 
-  if (!hasContent) {
-    bubble.innerHTML = '';  // bỏ cursor
-    bubble.textContent = message;
-  }
+  // SSE không có gì → dùng message từ REST
+  bubble.dataset.raw = message;
+  const cursor = bubble.querySelector('.cursor');
+  if (cursor) cursor.remove();
+  bubble.textContent = message;
 }
 
 function finalizeStreamBubble(type) {
@@ -580,10 +576,11 @@ function finalizeStreamBubble(type) {
   const cursor = bubble.querySelector('.cursor');
   if (cursor) cursor.remove();
 
-  // Render markdown
-  const rawText = bubble.innerText || bubble.textContent || '';
-  if (rawText.trim()) {
+  // Ưu tiên dataset.raw (đã tích luỹ từ SSE hoặc fillBubbleFromResponse)
+  const rawText = (bubble.dataset.raw || bubble.innerText || bubble.textContent || '').trim();
+  if (rawText) {
     bubble.innerHTML = parseMarkdown(rawText);
+    delete bubble.dataset.raw;
   }
 
   // Thêm tag trạng thái
@@ -599,6 +596,7 @@ function finalizeStreamBubble(type) {
     tag.textContent = '✅ Lịch trình hoàn tất';
     wrapper.insertBefore(tag, bubble);
   }
+  // type === 'none' hoặc 'error' → không gắn tag
 
   if (timeEl) timeEl.textContent = now();
   scrollBottom();
@@ -740,13 +738,18 @@ async function sendMessage() {
       fillBubbleFromResponse(message);
 
       const isQuestion = (apiStatus === 'ask' || msgType === 'question');
-      finalizeStreamBubble(isQuestion ? 'ask' : 'final');
+      const isFinal    = (apiStatus === 'final' || msgType === 'itinerary');
+      // chat bình thường (ví dụ: hỏi thêm sau khi có lịch trình) → không tag gì
+      const tagType    = isQuestion ? 'ask' : isFinal ? 'final' : 'none';
+      finalizeStreamBubble(tagType);
 
       isWaiting = isQuestion;
       setAnswerHint(isWaiting);
       setHeaderSub(isWaiting
         ? 'Đang chờ câu trả lời của bạn'
-        : 'Lịch trình đã sẵn sàng ✓'
+        : isFinal
+          ? 'Lịch trình đã sẵn sàng ✓'
+          : 'Trợ lý AI ✓'
       );
     }
 
